@@ -12,6 +12,7 @@ interface (:mod:`qtics.instruments.types`), so a VNA script works with any VNA.
 
    RSZNB
    RSFSV
+   DPO3014
    N9916A
    SMA100B
    VALON519
