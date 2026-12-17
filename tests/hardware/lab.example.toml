@@ -27,6 +27,9 @@ address = "/dev/ttyUSB0"
 [Keithley6514]
 address = "/dev/ttyUSB1"
 
+[Keithley2700]
+address = 16  # GPIB primary address or "GPIB0::16::INSTR"
+
 [SIM928]
 address = "/dev/ttyUSB2"  # serial port of the SIM900 mainframe
 mainframe_port = 1  # slot of the SIM928 module
