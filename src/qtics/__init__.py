@@ -21,6 +21,7 @@ _EXPORTS = {
     "SMA100B": "qtics.instruments.rohde_schwarz.sma100b",
     "Keithley2231A": "qtics.instruments.keithley.k2231a",
     "Keithley6514": "qtics.instruments.keithley.k6514",
+    "Keithley2700": "qtics.instruments.keithley.k2700",
     "QuickSyn": "qtics.instruments.ni.quicksyn",
     "FSL0010": "qtics.instruments.ni.quicksyn",
     "FSL0020": "qtics.instruments.ni.quicksyn",
@@ -82,6 +83,7 @@ if TYPE_CHECKING:
     from qtics.instruments.arduino.kratos_3494 import Kratos3494Attenuator
     from qtics.instruments.arduino.r591_switch import R591Switch
     from qtics.instruments.keithley.k2231a import Keithley2231A
+    from qtics.instruments.keithley.k2700 import Keithley2700
     from qtics.instruments.keithley.k6514 import Keithley6514
     from qtics.instruments.keysight.n9916a import SAN9916A, VNAN9916A
     from qtics.instruments.ni.pxie5170r import Pxie5170R
