@@ -1,0 +1,81 @@
+Keithley Model 2700 Multimeter/Switch System
+============================================
+
+Keithley Model `2700` Multimeter/Switch System produced by Keithley Instruments: a 6½-digit DMM with two slots for switching modules (e.g. the 20-channel Model 7700).
+Manual of the instrument is available at `Tek <https://download.tek.com/manual/2700-900-01K_Feb_2016.pdf>`_.
+
+Base class: :class:`qtics.instruments.base.SCPIInstrument`. The driver talks GPIB through :class:`qtics.transport.gpib.GPIBTransport` (see :doc:`/installation`).
+
+Example of operations
+"""""""""""""""""""""
+
+To initialize a controller you can execute the following directives on any Python script or notebook:
+
+.. code-block:: python
+
+  from qtics import Keithley2700
+
+  dmm = Keithley2700(16)  # GPIB primary address, or "GPIB0::16::INSTR"
+  dmm.connect()
+
+On connect the instrument is set so that each :meth:`~qtics.instruments.keithley.k2700.Keithley2700.measure` triggers one reading: bare ASCII readings, no scan, immediate trigger, one sample, continuous triggering off. These settings stay after disconnecting, so the front panel no longer updates by itself.
+
+To measure a 2-wire resistance on channel 19 of the module in slot 2:
+
+.. code-block:: python
+
+   dmm.function = "RES"
+   dmm.auto_range = True
+   dmm.nplc = 10  # 10 power line cycles, at most the line frequency
+   print(dmm.measure(219))  # close channel 219 and read it, in Ohm
+
+   dmm.open_all()  # open every relay
+
+Several channels can be read in turn with ``dmm.scan([101, 102, 219])``, which returns a dictionary ``{channel: reading}``.
+
+Notes:
+
+- Channels are numbered SCH (slot, then the 2-digit module channel). Only one channel is closed at a time: closing a channel opens the previous one. ``measure(channel)`` does not close it again if it is already closed.
+- For 4-wire functions the paired channel closes too. On a 7700 channels 1-10 pair with 11-20, which then cannot be used on their own with ``"FRES"``.
+- ``reset()`` sends ``*RST``, which also opens all the channels: avoid it while a sample is being measured.
+- ``range``, ``auto_range``, ``nplc``, ``digits`` and the ``averaging`` settings act on the present ``function``, as on the front panel. Settings the function lacks (e.g. range for ``"TEMP"``, everything for ``"CONT"``) raise ``ValueError``.
+- ``digits`` goes from 4 to 7, i.e. 3½ to 6½ digits.
+- Overflow and invalid readings are returned as ``+9.9E37``, check them with ``Keithley2700.is_overflow(value)``.
+- A reading lasts about NPLC / line frequency times the filter count: make the transport timeout (default 10 s) longer for slow settings, e.g. ``Keithley2700(16, timeout=30)``.
+- The INPUTS switch on the front panel must be on REAR to use the switching modules, check it with ``front_inputs``.
+
+Commands
+""""""""
+
+Functions
+---------
+- reset()
+- clear()
+- wait()
+- measure(channel=None)
+- scan(channels)
+- open_all()
+- get_errors()
+- parse_reading(answer)
+- is_overflow(value)
+- validate_channel(channel)
+
+Properties
+----------
+- function
+- channel
+- range
+- auto_range
+- nplc
+- digits
+- averaging
+- averaging_count
+- averaging_type
+- offset_compensation
+- autozero
+- display
+- beeper
+- line_frequency (read-only)
+- front_inputs (read-only)
+- cards (read-only)
+- is_completed (read-only)
