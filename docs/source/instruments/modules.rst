@@ -18,6 +18,7 @@ interface (:mod:`qtics.instruments.types`), so a VNA script works with any VNA.
    QUICKSYNTH
    2231A
    6514
+   2700
    SIM928
    triton
    proteox
