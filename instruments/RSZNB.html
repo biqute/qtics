@@ -4,7 +4,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1"/>
     <meta name="color-scheme" content="light dark"><meta name="generator" content="Docutils 0.19: https://docutils.sourceforge.io/" />
 
-    <meta property="article:modified_time" content="2026-11-13T14:04:26+00:00" /><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="R&amp;S®FSV3030 Spectrum Analyzer" href="RSFSV.html" /><link rel="prev" title="Instruments" href="modules.html" />
+    <meta property="article:modified_time" content="2026-12-22T09:34:39+00:00" /><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="R&amp;S®FSV3030 Spectrum Analyzer" href="RSFSV.html" /><link rel="prev" title="Instruments" href="modules.html" />
         <link rel="canonical" href="https://biqute.github.io/qtics/instruments/RSZNB.html" />
 
     <link rel="shortcut icon" href="../_static/favicon.ico"/><!-- Generated with Sphinx 6.2.1 and Furo 2023.09.10 -->
@@ -280,6 +280,19 @@ This driver has been tested for the <cite>ZNB20</cite> and <cite>ZNB26</cite> VN
 <span class="n">f</span><span class="p">,</span> <span class="n">z</span> <span class="o">=</span> <span class="n">vna</span><span class="o">.</span><span class="n">snapshot</span><span class="p">(</span><span class="n">f_start</span><span class="o">=</span><span class="mf">4e9</span><span class="p">,</span> <span class="n">f_stop</span><span class="o">=</span><span class="mf">8e9</span><span class="p">)</span>  <span class="c1"># sweep once, return (freqs, complex data)</span>
 </pre></div>
 </div>
+</section>
+<section id="source-power-range">
+<h2>Source power range<a class="headerlink" href="#source-power-range" title="Permalink to this heading">#</a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">power</span></code> setter clips the requested value (with a warning) to the range specified in the R&amp;S ZNB datasheet (version 06.00, April 2022) for the model and the current sweep: set <code class="docutils literal notranslate"><span class="pre">f_start</span></code>/<code class="docutils literal notranslate"><span class="pre">f_stop</span></code> before <code class="docutils literal notranslate"><span class="pre">power</span></code>, since the maximum is the lowest one specified in the bands crossed by the sweep.</p>
+<ul class="simple">
+<li><p>ZNB20: -30 dBm to +12 dBm (100 kHz to 10 GHz), +10 dBm (10 GHz to 20 GHz).</p></li>
+<li><p>ZNB26: -30 dBm to +7 dBm (100 kHz to 300 kHz), +10 dBm (300 kHz to 1 GHz), +8 dBm (1 GHz to 10 GHz), +6 dBm (10 GHz to 15 GHz), +5 dBm (15 GHz to 20 GHz), 0 dBm (20 GHz to 26.5 GHz).</p></li>
+<li><p>ZNB4 and ZNB8: minimum -55 dBm; ZNB43: minimum -30 dBm, maximum down to -3 dBm above 40 GHz.</p></li>
+<li><p>With the extended power range option (<code class="docutils literal notranslate"><span class="pre">ZNBxx-B22</span></code>/<code class="docutils literal notranslate"><span class="pre">-B24</span></code>) the minimum becomes -60 dBm (-85 dBm for ZNB4 and ZNB8).</p></li>
+</ul>
+<p>The model is read from <code class="docutils literal notranslate"><span class="pre">*IDN?</span></code> and the options from <code class="docutils literal notranslate"><span class="pre">*OPT?</span></code>; both can be given to the constructor instead, e.g. <code class="docutils literal notranslate"><span class="pre">ZNB(&quot;192.168.40.11&quot;,</span> <span class="pre">model=&quot;ZNB20&quot;,</span> <span class="pre">extended_power=False)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">power_range()</span></code> returns the (minimum, maximum) power for the current sweep.
+For an unknown model the limits are read with <code class="docutils literal notranslate"><span class="pre">SOURce:POWer?</span> <span class="pre">MIN</span></code>/<code class="docutils literal notranslate"><span class="pre">MAX</span></code>, falling back to -30 dBm to +10 dBm.</p>
 <section id="commands">
 <h3>Commands<a class="headerlink" href="#commands" title="Permalink to this heading">#</a></h3>
 <p>Other than featuring all the methods of <a class="reference internal" href="../api-reference/qtics.instruments.html#qtics.instruments.base.SCPIInstrument" title="qtics.instruments.base.SCPIInstrument"><code class="xref py py-class docutils literal notranslate"><span class="pre">qtics.instruments.base.SCPIInstrument</span></code></a>, the <a class="reference internal" href="../api-reference/qtics.instruments.rohde_schwarz.html#qtics.instruments.rohde_schwarz.znb.ZNB" title="qtics.instruments.rohde_schwarz.znb.ZNB"><code class="xref py py-class docutils literal notranslate"><span class="pre">qtics.instruments.rohde_schwarz.znb.ZNB</span></code></a> class contains the following methods and properties:</p>
@@ -308,6 +321,7 @@ This driver has been tested for the <cite>ZNB20</cite> and <cite>ZNB26</cite> VN
 <li><p>delete_trace()</p></li>
 <li><p>list_traces()</p></li>
 <li><p>read_times()</p></li>
+<li><p>power_range()</p></li>
 </ul>
 </section>
 <section id="properties">
@@ -328,6 +342,8 @@ This driver has been tested for the <cite>ZNB20</cite> and <cite>ZNB26</cite> VN
 <li><p>smoothing</p></li>
 <li><p>ifbw</p></li>
 <li><p>power</p></li>
+<li><p>model</p></li>
+<li><p>extended_power</p></li>
 <li><p>time_domain</p></li>
 <li><p>t_start</p></li>
 <li><p>t_stop</p></li>
@@ -374,7 +390,7 @@ This driver has been tested for the <cite>ZNB20</cite> and <cite>ZNB26</cite> VN
             
             <a href="https://github.com/pradyunsg/furo">Furo</a>
             <div class="last-updated">
-              Last updated on Nov 13, 2026</div>
+              Last updated on Dec 22, 2026</div>
           </div>
           <div class="right-details">
             <div class="icons">
@@ -403,7 +419,8 @@ This driver has been tested for the <cite>ZNB20</cite> and <cite>ZNB26</cite> VN
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">R&amp;S®ZNB vector network analyzer</a><ul>
-<li><a class="reference internal" href="#example-of-operation">Example of operation</a><ul>
+<li><a class="reference internal" href="#example-of-operation">Example of operation</a></li>
+<li><a class="reference internal" href="#source-power-range">Source power range</a><ul>
 <li><a class="reference internal" href="#commands">Commands</a></li>
 </ul>
 </li>

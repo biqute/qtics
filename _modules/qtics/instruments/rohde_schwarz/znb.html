@@ -258,8 +258,9 @@
 <span class="sd">.. moduleauthor:: Pietro Campana &lt;p.campana1@campus.unimib.it&gt;</span>
 <span class="sd">&quot;&quot;&quot;</span>
 
+<span class="kn">import</span> <span class="nn">re</span>
 <span class="kn">import</span> <span class="nn">time</span>
-<span class="kn">from</span> <span class="nn">typing</span> <span class="kn">import</span> <span class="n">Tuple</span>
+<span class="kn">from</span> <span class="nn">typing</span> <span class="kn">import</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">NamedTuple</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span>
 
 <span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
 
@@ -272,6 +273,50 @@
 <span class="n">MEAS_TIME_FACTOR</span> <span class="o">=</span> <span class="mf">1.02</span>
 
 
+<div class="viewcode-block" id="PowerSpec"><a class="viewcode-back" href="../../../../api-reference/qtics.instruments.rohde_schwarz.html#qtics.instruments.rohde_schwarz.znb.PowerSpec">[docs]</a><span class="k">class</span> <span class="nc">PowerSpec</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Specified test port output power of a ZNB model.&quot;&quot;&quot;</span>
+
+    <span class="n">min_base</span><span class="p">:</span> <span class="nb">float</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Minimum power (dBm) without the extended power range option.&quot;&quot;&quot;</span>
+    <span class="n">min_extended</span><span class="p">:</span> <span class="nb">float</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Minimum power (dBm) with the R&amp;S ZNBxx-B22/-B24 extended power range option.&quot;&quot;&quot;</span>
+    <span class="n">bands</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;(f_min [Hz], f_max [Hz], specified maximum power [dBm]) of each band.&quot;&quot;&quot;</span></div>
+
+
+<span class="n">_ZNB8_BANDS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="p">(</span><span class="mf">9e3</span><span class="p">,</span> <span class="mf">100e6</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">),</span>
+    <span class="p">(</span><span class="mf">100e6</span><span class="p">,</span> <span class="mf">2.5e9</span><span class="p">,</span> <span class="mf">13.0</span><span class="p">),</span>
+    <span class="p">(</span><span class="mf">2.5e9</span><span class="p">,</span> <span class="mf">7.5e9</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">),</span>
+    <span class="p">(</span><span class="mf">7.5e9</span><span class="p">,</span> <span class="mf">8.5e9</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">_ZNB26_BANDS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="p">(</span><span class="mf">100e3</span><span class="p">,</span> <span class="mf">300e3</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">),</span>
+    <span class="p">(</span><span class="mf">300e3</span><span class="p">,</span> <span class="mf">1e9</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">),</span>
+    <span class="p">(</span><span class="mf">1e9</span><span class="p">,</span> <span class="mf">10e9</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">),</span>
+    <span class="p">(</span><span class="mf">10e9</span><span class="p">,</span> <span class="mf">15e9</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">),</span>
+    <span class="p">(</span><span class="mf">15e9</span><span class="p">,</span> <span class="mf">20e9</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">),</span>
+    <span class="p">(</span><span class="mf">20e9</span><span class="p">,</span> <span class="mf">26.5e9</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
+<span class="p">)</span>
+
+<span class="n">POWER_SPECS</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">PowerSpec</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;ZNB4&quot;</span><span class="p">:</span> <span class="n">PowerSpec</span><span class="p">(</span><span class="o">-</span><span class="mi">55</span><span class="p">,</span> <span class="o">-</span><span class="mi">85</span><span class="p">,</span> <span class="n">_ZNB8_BANDS</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">((</span><span class="mf">2.5e9</span><span class="p">,</span> <span class="mf">4.5e9</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">),)),</span>
+    <span class="s2">&quot;ZNB8&quot;</span><span class="p">:</span> <span class="n">PowerSpec</span><span class="p">(</span><span class="o">-</span><span class="mi">55</span><span class="p">,</span> <span class="o">-</span><span class="mi">85</span><span class="p">,</span> <span class="n">_ZNB8_BANDS</span><span class="p">),</span>
+    <span class="s2">&quot;ZNB20&quot;</span><span class="p">:</span> <span class="n">PowerSpec</span><span class="p">(</span><span class="o">-</span><span class="mi">30</span><span class="p">,</span> <span class="o">-</span><span class="mi">60</span><span class="p">,</span> <span class="p">((</span><span class="mf">100e3</span><span class="p">,</span> <span class="mf">10e9</span><span class="p">,</span> <span class="mf">12.0</span><span class="p">),</span> <span class="p">(</span><span class="mf">10e9</span><span class="p">,</span> <span class="mf">20e9</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">))),</span>
+    <span class="s2">&quot;ZNB26&quot;</span><span class="p">:</span> <span class="n">PowerSpec</span><span class="p">(</span><span class="o">-</span><span class="mi">30</span><span class="p">,</span> <span class="o">-</span><span class="mi">60</span><span class="p">,</span> <span class="n">_ZNB26_BANDS</span><span class="p">),</span>
+    <span class="s2">&quot;ZNB43&quot;</span><span class="p">:</span> <span class="n">PowerSpec</span><span class="p">(</span>
+        <span class="o">-</span><span class="mi">30</span><span class="p">,</span>
+        <span class="o">-</span><span class="mi">60</span><span class="p">,</span>
+        <span class="n">_ZNB26_BANDS</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="o">+</span> <span class="p">((</span><span class="mf">20e9</span><span class="p">,</span> <span class="mf">30e9</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="p">(</span><span class="mf">30e9</span><span class="p">,</span> <span class="mf">40e9</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">),</span> <span class="p">(</span><span class="mf">40e9</span><span class="p">,</span> <span class="mf">43.5e9</span><span class="p">,</span> <span class="o">-</span><span class="mf">3.0</span><span class="p">)),</span>
+    <span class="p">),</span>
+<span class="p">}</span>
+<span class="sd">&quot;&quot;&quot;Source power ranges from the R&amp;S ZNB specifications (version 06.00, April 2022).&quot;&quot;&quot;</span>
+
+<span class="n">FALLBACK_POWER_RANGE</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mf">30.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">)</span>
+<span class="sd">&quot;&quot;&quot;Power range (dBm) used when the model is unknown and the instrument cannot tell.&quot;&quot;&quot;</span>
+
+
 <div class="viewcode-block" id="ZNB"><a class="viewcode-back" href="../../../../api-reference/qtics.instruments.rohde_schwarz.html#qtics.instruments.rohde_schwarz.znb.ZNB">[docs]</a><span class="k">class</span> <span class="nc">ZNB</span><span class="p">(</span><span class="n">VNA</span><span class="p">,</span> <span class="n">SCPIInstrument</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;R&amp;S ZNB Vector Network Analyzer by Rohde &amp; Schwarz.&quot;&quot;&quot;</span>
 
@@ -281,16 +326,31 @@
         <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;ZNB&quot;</span><span class="p">,</span>
         <span class="n">max_points</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100001</span><span class="p">,</span>
         <span class="n">channel</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">model</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">extended_power</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">**</span><span class="n">transport_kwargs</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize instrument.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize instrument.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            model: ZNB model (&quot;ZNB4&quot;, &quot;ZNB8&quot;, &quot;ZNB20&quot;, &quot;ZNB26&quot;, &quot;ZNB43&quot;), read from</span>
+<span class="sd">                ``*IDN?`` if not given.</span>
+<span class="sd">            extended_power: whether the extended power range option (B22/B24) is</span>
+<span class="sd">                installed, read from ``*OPT?`` if not given.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">transport</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="o">**</span><span class="n">transport_kwargs</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_max_points</span> <span class="o">=</span> <span class="n">max_points</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_channel</span> <span class="o">=</span> <span class="n">channel</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_active_trace</span> <span class="o">=</span> <span class="s2">&quot;Trc1&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_model</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">if</span> <span class="n">model</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_extended_power</span> <span class="o">=</span> <span class="n">extended_power</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_power_info</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="n">PowerSpec</span><span class="p">],</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="kc">None</span>
+        <span class="p">)</span>
 
     <span class="k">def</span> <span class="nf">_after_connect</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Clear, reset and configure a standard measurement.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_power_info</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">setup</span><span class="p">()</span>
@@ -307,6 +367,15 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">hold</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">yformat</span><span class="o">=</span><span class="s2">&quot;MLOG&quot;</span><span class="p">,</span> <span class="n">ifbw</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">smoothing</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">averages</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">data_format</span> <span class="o">=</span> <span class="s2">&quot;REAL,64&quot;</span></div>
+
+<div class="viewcode-block" id="ZNB.set"><a class="viewcode-back" href="../../../../api-reference/qtics.instruments.rohde_schwarz.html#qtics.instruments.rohde_schwarz.znb.ZNB.set">[docs]</a>    <span class="k">def</span> <span class="nf">set</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Set multiple parameters in the given order, but the power last.</span>
+
+<span class="sd">        The allowed power depends on the sweep frequencies.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="s2">&quot;power&quot;</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+            <span class="n">kwargs</span><span class="p">[</span><span class="s2">&quot;power&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;power&quot;</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
 <div class="viewcode-block" id="ZNB.write_and_hold"><a class="viewcode-back" href="../../../../api-reference/qtics.instruments.rohde_schwarz.html#qtics.instruments.rohde_schwarz.znb.ZNB.write_and_hold">[docs]</a>    <span class="k">def</span> <span class="nf">write_and_hold</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cmd</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Write command and wait until it has been processed.&quot;&quot;&quot;</span>
@@ -515,18 +584,81 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;SENSe</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_channel</span><span class="si">}</span><span class="s2">:BANDwidth:RESolution </span><span class="si">{</span><span class="n">bw</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 
     <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">model</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;ZNB model, e.g. &quot;ZNB20&quot;, read from ``*IDN?`` if not given.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_model</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;ZNB\d+&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_id</span><span class="p">())</span><span class="o">.</span><span class="n">upper</span><span class="p">())</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_model</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">match</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_model</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">extended_power</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Whether the extended power range option (B22/B24) is installed.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extended_power</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">options</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">&quot;*OPT?&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_extended_power</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;B2[24]\b&quot;</span><span class="p">,</span> <span class="n">options</span><span class="p">))</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extended_power</span>
+
+    <span class="k">def</span> <span class="nf">_power_limits_info</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="n">PowerSpec</span><span class="p">],</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Power spec of the model, or else the instrument (MIN, MAX) limits.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_power_info</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">spec</span> <span class="o">=</span> <span class="n">POWER_SPECS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+            <span class="n">limits</span> <span class="o">=</span> <span class="n">FALLBACK_POWER_RANGE</span>
+            <span class="k">if</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;Unknown ZNB model </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="si">}</span><span class="s2">, reading the power range &quot;</span>
+                    <span class="s2">&quot;from the instrument.&quot;</span>
+                <span class="p">)</span>
+                <span class="n">cmd</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;SOURce</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_channel</span><span class="si">}</span><span class="s2">:POWer:LEVel:IMMediate:AMPLitude?&quot;</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">limits</span> <span class="o">=</span> <span class="p">(</span>
+                        <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">cmd</span><span class="si">}</span><span class="s2"> MIN&quot;</span><span class="p">)),</span>
+                        <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">cmd</span><span class="si">}</span><span class="s2"> MAX&quot;</span><span class="p">)),</span>
+                    <span class="p">)</span>
+                <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>
+                    <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">&quot;Power range not available, using </span><span class="si">{</span><span class="n">FALLBACK_POWER_RANGE</span><span class="si">}</span><span class="s2"> dBm.&quot;</span>
+                    <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_power_info</span> <span class="o">=</span> <span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">limits</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_power_info</span>
+
+<div class="viewcode-block" id="ZNB.power_range"><a class="viewcode-back" href="../../../../api-reference/qtics.instruments.rohde_schwarz.html#qtics.instruments.rohde_schwarz.znb.ZNB.power_range">[docs]</a>    <span class="k">def</span> <span class="nf">power_range</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">f_start</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">f_stop</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the specified (minimum, maximum) source power in dBm.</span>
+
+<span class="sd">        The maximum is the lowest one specified in the bands crossed by the sweep</span>
+<span class="sd">        from ``f_start`` to ``f_stop`` (the current sweep limits if not given).</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">spec</span><span class="p">,</span> <span class="n">limits</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_power_limits_info</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">limits</span>
+        <span class="n">p_min</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">min_extended</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">extended_power</span> <span class="k">else</span> <span class="n">spec</span><span class="o">.</span><span class="n">min_base</span>
+        <span class="n">f_lo</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">bands</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">f_hi</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">bands</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">f_start</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">f_start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_start</span>
+        <span class="k">if</span> <span class="n">f_stop</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">f_stop</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_stop</span>
+        <span class="n">f_start</span><span class="p">,</span> <span class="n">f_stop</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">f_lo</span><span class="p">),</span> <span class="n">f_hi</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="p">(</span><span class="n">f_start</span><span class="p">,</span> <span class="n">f_stop</span><span class="p">))</span>
+        <span class="n">p_max</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span>
+            <span class="n">p</span> <span class="k">for</span> <span class="n">f_min</span><span class="p">,</span> <span class="n">f_max</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">bands</span> <span class="k">if</span> <span class="n">f_min</span> <span class="o">&lt;=</span> <span class="n">f_stop</span> <span class="ow">and</span> <span class="n">f_start</span> <span class="o">&lt;=</span> <span class="n">f_max</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">p_min</span><span class="p">,</span> <span class="n">p_max</span></div>
+
+    <span class="nd">@property</span>
     <span class="k">def</span> <span class="nf">power</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Output signal power.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Output signal power in dBm, clipped to :meth:`power_range`.&quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="nb">float</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;SOURce</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_channel</span><span class="si">}</span><span class="s2">:POWer:LEVel:IMMediate:AMPLitude?&quot;</span><span class="p">)</span>
         <span class="p">)</span>
 
     <span class="nd">@power</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span> <span class="nf">power</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pwd</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
-        <span class="c1"># R&amp;S ZNB typically supports -45 to +13 dBm</span>
-        <span class="n">pwd</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">validate_range</span><span class="p">(</span><span class="n">pwd</span><span class="p">,</span> <span class="o">-</span><span class="mi">45</span><span class="p">,</span> <span class="mi">13</span><span class="p">)</span>
+        <span class="c1"># Set the frequencies first: the maximum depends on the sweep range</span>
+        <span class="n">pwd</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">validate_range</span><span class="p">(</span><span class="n">pwd</span><span class="p">,</span> <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">power_range</span><span class="p">())</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">write</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;SOURce</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_channel</span><span class="si">}</span><span class="s2">:POWer:LEVel:IMMediate:AMPLitude </span><span class="si">{</span><span class="nb">round</span><span class="p">(</span><span class="n">pwd</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;SOURce</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_channel</span><span class="si">}</span><span class="s2">:POWer:LEVel:IMMediate:AMPLitude </span><span class="si">{</span><span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">pwd</span><span class="p">),</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
         <span class="p">)</span>
 
 <div class="viewcode-block" id="ZNB.autoscale"><a class="viewcode-back" href="../../../../api-reference/qtics.instruments.rohde_schwarz.html#qtics.instruments.rohde_schwarz.znb.ZNB.autoscale">[docs]</a>    <span class="k">def</span> <span class="nf">autoscale</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trace</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">):</span>
@@ -585,11 +717,17 @@
 <div class="viewcode-block" id="ZNB.survey"><a class="viewcode-back" href="../../../../api-reference/qtics.instruments.rohde_schwarz.html#qtics.instruments.rohde_schwarz.znb.ZNB.survey">[docs]</a>    <span class="k">def</span> <span class="nf">survey</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">f_win_start</span><span class="p">,</span> <span class="n">f_win_end</span><span class="p">,</span> <span class="n">f_win_size</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Execute multiple scans with higher resolution.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Execute multiple scans with higher resolution.</span>
+
+<span class="sd">        The power is clipped once, to the range allowed over the whole survey.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">f</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">z</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">f_starts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">f_win_start</span><span class="p">,</span> <span class="n">f_win_end</span><span class="p">,</span> <span class="n">f_win_size</span><span class="p">)</span>
+        <span class="n">kwargs</span><span class="p">[</span><span class="s2">&quot;f_start&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">f_win_start</span>
+        <span class="n">kwargs</span><span class="p">[</span><span class="s2">&quot;f_stop&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">f_win_start</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">f_starts</span><span class="p">)</span> <span class="o">*</span> <span class="n">f_win_size</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">f_start</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">f_win_start</span><span class="p">,</span> <span class="n">f_win_end</span><span class="p">,</span> <span class="n">f_win_size</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">f_start</span> <span class="ow">in</span> <span class="n">f_starts</span><span class="p">:</span>
             <span class="n">f_temp</span><span class="p">,</span> <span class="n">z_temp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">snapshot</span><span class="p">(</span><span class="n">f_start</span><span class="o">=</span><span class="n">f_start</span><span class="p">,</span> <span class="n">f_stop</span><span class="o">=</span><span class="n">f_start</span> <span class="o">+</span> <span class="n">f_win_size</span><span class="p">)</span>
             <span class="n">f</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">f_temp</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
             <span class="n">z</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">z_temp</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
