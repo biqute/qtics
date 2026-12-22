@@ -228,6 +228,81 @@ def test_time_axis_properties():
     ]
 
 
+POWER = "SOURce1:POWer:LEVel:IMMediate:AMPLitude"
+
+
+def sweep_range(f_start, f_stop, **answers):
+    """Fake answers for a sweep from f_start to f_stop."""
+    return {
+        "SENSe1:FREQuency:STARt?": str(f_start),
+        "SENSe1:FREQuency:STOP?": str(f_stop),
+        **answers,
+    }
+
+
+@pytest.mark.parametrize(
+    "idn, f_start, f_stop, request_dbm, expected",
+    [
+        ("Rohde-Schwarz,ZNB20-2Port,1311601062100104,3.12", 1e9, 5e9, -40, -30.0),
+        ("Rohde-Schwarz,ZNB20-2Port,1311601062100104,3.12", 1e9, 5e9, 12, 12.0),
+        ("Rohde-Schwarz,ZNB20-2Port,1311601062100104,3.12", 12e9, 18e9, 12, 10.0),
+        ("Rohde-Schwarz,ZNB20-2Port,1311601062100104,3.12", 5e9, 15e9, 12, 10.0),
+        ("Rohde-Schwarz,ZNB26-4Port,1311601062100105,3.12", 4e9, 8e9, 10, 8.0),
+        ("Rohde-Schwarz,ZNB26-4Port,1311601062100105,3.12", 4e9, 25e9, 5, 0.0),
+        ("Rohde-Schwarz,ZNB26-4Port,1311601062100105,3.12", 4e9, 8e9, -45, -30.0),
+    ],
+)
+def test_power_range_base_models(idn, f_start, f_stop, request_dbm, expected):
+    """Power is clipped to the datasheet range of the base model and sweep band."""
+    inst = make(sweep_range(f_start, f_stop, **{"*IDN?": idn, "*OPT?": "ZNB-K2"}))
+    inst.power = request_dbm
+    assert inst.transport.written[-1] == f"{POWER} {expected}"
+
+
+def test_power_range_extended_option():
+    """With the B22 option the minimum is -60 dBm."""
+    inst = make(
+        sweep_range(
+            4e9,
+            8e9,
+            **{"*IDN?": "Rohde-Schwarz,ZNB20-2Port,1,3.12", "*OPT?": "ZNB20-B22,ZNB-K2"},
+        )
+    )
+    assert inst.extended_power
+    assert inst.power_range() == (-60, 12.0)
+    inst.power = -55
+    assert inst.transport.written[-1] == f"{POWER} -55.0"
+
+
+def test_power_range_explicit_model():
+    """Model and option given to the constructor are not queried."""
+    inst = make(sweep_range(4e9, 8e9), model="znb26", extended_power=False)
+    assert inst.power_range() == (-30, 8.0)
+    assert "*IDN?" not in inst.transport.written
+    assert "*OPT?" not in inst.transport.written
+
+
+def test_power_range_unknown_model_asks_instrument():
+    """Unknown model: the instrument MIN and MAX limits are used, once."""
+    inst = make(
+        {
+            "*IDN?": "Rohde-Schwarz,ZNX99,1,1.0",
+            f"{POWER}? MIN": "-40",
+            f"{POWER}? MAX": "5",
+        }
+    )
+    assert inst.power_range() == (-40.0, 5.0)
+    inst.power = 8
+    assert inst.transport.written[-1] == f"{POWER} 5.0"
+    assert inst.transport.written.count(f"{POWER}? MIN") == 1
+
+
+def test_power_range_fallback():
+    """Without any information the conservative range is used."""
+    inst = make()
+    assert inst.power_range() == (-30.0, 10.0)
+
+
 def test_sweep_averaging():
     """With averages the old trace is cleared and one sweep is run per average."""
     inst = make({"SENSe1:AVERage:COUNt?": "3", "INITiate1:CONTinuous?": "0"})

@@ -5,8 +5,9 @@ Controller of the R&S ZNB Vector Network Analyzer.
 .. moduleauthor:: Pietro Campana <p.campana1@campus.unimib.it>
 """
 
+import re
 import time
-from typing import Tuple
+from typing import Dict, NamedTuple, Optional, Tuple
 
 import numpy as np
 
@@ -19,6 +20,50 @@ from qtics.transport import Transport
 MEAS_TIME_FACTOR = 1.02
 
 
+class PowerSpec(NamedTuple):
+    """Specified test port output power of a ZNB model."""
+
+    min_base: float
+    """Minimum power (dBm) without the extended power range option."""
+    min_extended: float
+    """Minimum power (dBm) with the R&S ZNBxx-B22/-B24 extended power range option."""
+    bands: Tuple[Tuple[float, float, float], ...]
+    """(f_min [Hz], f_max [Hz], specified maximum power [dBm]) of each band."""
+
+
+_ZNB8_BANDS = (
+    (9e3, 100e6, 10.0),
+    (100e6, 2.5e9, 13.0),
+    (2.5e9, 7.5e9, 10.0),
+    (7.5e9, 8.5e9, 8.0),
+)
+_ZNB26_BANDS = (
+    (100e3, 300e3, 7.0),
+    (300e3, 1e9, 10.0),
+    (1e9, 10e9, 8.0),
+    (10e9, 15e9, 6.0),
+    (15e9, 20e9, 5.0),
+    (20e9, 26.5e9, 0.0),
+)
+
+POWER_SPECS: Dict[str, PowerSpec] = {
+    "ZNB4": PowerSpec(-55, -85, _ZNB8_BANDS[:2] + ((2.5e9, 4.5e9, 10.0),)),
+    "ZNB8": PowerSpec(-55, -85, _ZNB8_BANDS),
+    "ZNB20": PowerSpec(-30, -60, ((100e3, 10e9, 12.0), (10e9, 20e9, 10.0))),
+    "ZNB26": PowerSpec(-30, -60, _ZNB26_BANDS),
+    "ZNB43": PowerSpec(
+        -30,
+        -60,
+        _ZNB26_BANDS[:-1]
+        + ((20e9, 30e9, 0.0), (30e9, 40e9, -2.0), (40e9, 43.5e9, -3.0)),
+    ),
+}
+"""Source power ranges from the R&S ZNB specifications (version 06.00, April 2022)."""
+
+FALLBACK_POWER_RANGE = (-30.0, 10.0)
+"""Power range (dBm) used when the model is unknown and the instrument cannot tell."""
+
+
 class ZNB(VNA, SCPIInstrument):
     """R&S ZNB Vector Network Analyzer by Rohde & Schwarz."""
 
@@ -28,16 +73,31 @@ class ZNB(VNA, SCPIInstrument):
         name: str = "ZNB",
         max_points: int = 100001,
         channel: int = 1,
+        model: Optional[str] = None,
+        extended_power: Optional[bool] = None,
         **transport_kwargs,
     ):
-        """Initialize instrument."""
+        """Initialize instrument.
+
+        Args:
+            model: ZNB model ("ZNB4", "ZNB8", "ZNB20", "ZNB26", "ZNB43"), read from
+                ``*IDN?`` if not given.
+            extended_power: whether the extended power range option (B22/B24) is
+                installed, read from ``*OPT?`` if not given.
+        """
         super().__init__(transport, name, **transport_kwargs)
         self._max_points = max_points
         self._channel = channel
         self._active_trace = "Trc1"
+        self._model = model.upper() if model else None
+        self._extended_power = extended_power
+        self._power_info: Optional[Tuple[Optional[PowerSpec], Tuple[float, float]]] = (
+            None
+        )
 
     def _after_connect(self):
         """Clear, reset and configure a standard measurement."""
+        self._power_info = None
         self.clear()
         self.reset()
         self.setup()
@@ -262,18 +322,81 @@ class ZNB(VNA, SCPIInstrument):
         self.write(f"SENSe{self._channel}:BANDwidth:RESolution {bw}")
 
     @property
+    def model(self) -> Optional[str]:
+        """ZNB model, e.g. "ZNB20", read from ``*IDN?`` if not given."""
+        if self._model is None:
+            match = re.search(r"ZNB\d+", str(self.get_id()).upper())
+            self._model = match.group(0) if match else None
+        return self._model
+
+    @property
+    def extended_power(self) -> bool:
+        """Whether the extended power range option (B22/B24) is installed."""
+        if self._extended_power is None:
+            options = str(self.query("*OPT?")).upper()
+            self._extended_power = bool(re.search(r"B2[24]\b", options))
+        return self._extended_power
+
+    def _power_limits_info(self) -> Tuple[Optional[PowerSpec], Tuple[float, float]]:
+        """Power spec of the model, or else the instrument (MIN, MAX) limits."""
+        if self._power_info is None:
+            spec = POWER_SPECS.get(self.model or "")
+            limits = FALLBACK_POWER_RANGE
+            if spec is None:
+                log.warning(
+                    f"Unknown ZNB model {self.model}, reading the power range "
+                    "from the instrument."
+                )
+                cmd = f"SOURce{self._channel}:POWer:LEVel:IMMediate:AMPLitude?"
+                try:
+                    limits = (
+                        float(self.query(f"{cmd} MIN")),
+                        float(self.query(f"{cmd} MAX")),
+                    )
+                except (ValueError, OSError):
+                    log.warning(
+                        f"Power range not available, using {FALLBACK_POWER_RANGE} dBm."
+                    )
+            self._power_info = (spec, limits)
+        return self._power_info
+
+    def power_range(
+        self, f_start: Optional[float] = None, f_stop: Optional[float] = None
+    ) -> Tuple[float, float]:
+        """Specified (minimum, maximum) source power in dBm.
+
+        The maximum is the lowest one specified in the bands crossed by the sweep
+        from ``f_start`` to ``f_stop`` (the current sweep limits if not given).
+        """
+        spec, limits = self._power_limits_info()
+        if spec is None:
+            return limits
+        p_min = spec.min_extended if self.extended_power else spec.min_base
+        f_lo = spec.bands[0][0]
+        f_hi = spec.bands[-1][1]
+        if f_start is None:
+            f_start = self.f_start
+        if f_stop is None:
+            f_stop = self.f_stop
+        f_start, f_stop = sorted(min(max(f, f_lo), f_hi) for f in (f_start, f_stop))
+        p_max = min(
+            p for f_min, f_max, p in spec.bands if f_min <= f_stop and f_start <= f_max
+        )
+        return p_min, p_max
+
+    @property
     def power(self) -> float:
-        """Output signal power."""
+        """Output signal power in dBm, clipped to :meth:`power_range`."""
         return float(
             self.query(f"SOURce{self._channel}:POWer:LEVel:IMMediate:AMPLitude?")
         )
 
     @power.setter
     def power(self, pwd: float):
-        # R&S ZNB typically supports -45 to +13 dBm
-        pwd = self.validate_range(pwd, -45, 13)
+        # Set the frequencies first: the maximum depends on the sweep range
+        pwd = self.validate_range(pwd, *self.power_range())
         self.write(
-            f"SOURce{self._channel}:POWer:LEVel:IMMediate:AMPLitude {round(pwd, 1)}"
+            f"SOURce{self._channel}:POWer:LEVel:IMMediate:AMPLitude {round(float(pwd), 1)}"
         )
 
     def autoscale(self, trace: int = 1):
