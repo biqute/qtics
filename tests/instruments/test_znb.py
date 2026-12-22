@@ -306,6 +306,39 @@ def test_power_range_fallback():
     assert inst.power_range() == (-30.0, 10.0)
 
 
+def make_stateful(f_start, f_stop):
+    """ZNB26 answering with the last sweep limits written to it."""
+
+    def answer(cmd):
+        if cmd.startswith("SENSe1:FREQuency:"):
+            prefix = cmd.replace("?", " ")
+            sent = [c for c in inst.transport.written if c.startswith(prefix)]
+            return sent[-1].split()[1]
+        return reply(cmd)
+
+    inst = ZNB(FakeTransport(default=answer), model="ZNB26", extended_power=False)
+    inst.transport.connect()
+    inst.set(f_start=f_start, f_stop=f_stop)
+    return inst
+
+
+def test_set_applies_power_after_frequencies():
+    """The power is clipped to the range of the new sweep, not of the old one."""
+    inst = make_stateful(100e3, 26.5e9)
+    inst.set(power=8, f_start=4e9, f_stop=8e9)
+    assert inst.transport.written[-1] == f"{POWER} 8.0"
+
+
+@pytest.mark.parametrize("f_end, expected", [(8e9, 8.0), (22e9, 0.0)])
+def test_survey_power(mocker, f_end, expected):
+    """The survey power is set once, for the whole surveyed range."""
+    inst = make_stateful(100e3, 26.5e9)
+    mocker.patch.object(inst, "snapshot", return_value=(np.zeros(3), np.zeros(3)))
+    inst.survey(4e9, f_end, 2e9, power=8)
+    sent = [cmd for cmd in inst.transport.written if cmd.startswith(f"{POWER} ")]
+    assert sent == [f"{POWER} {expected}"]
+
+
 def test_sweep_averaging():
     """With averages the old trace is cleared and one sweep is run per average."""
     inst = make({"SENSe1:AVERage:COUNt?": "3", "INITiate1:CONTinuous?": "0"})

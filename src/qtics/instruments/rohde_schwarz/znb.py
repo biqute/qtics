@@ -115,6 +115,15 @@ class ZNB(VNA, SCPIInstrument):
         self.set(yformat="MLOG", ifbw=1000, smoothing=0, averages=1)
         self.data_format = "REAL,64"
 
+    def set(self, **kwargs):
+        """Set multiple parameters in the given order, but the power last.
+
+        The allowed power depends on the sweep frequencies.
+        """
+        if "power" in kwargs:
+            kwargs["power"] = kwargs.pop("power")
+        super().set(**kwargs)
+
     def write_and_hold(self, cmd: str):
         """Write command and wait until it has been processed."""
         self.write(cmd)
@@ -363,7 +372,7 @@ class ZNB(VNA, SCPIInstrument):
     def power_range(
         self, f_start: Optional[float] = None, f_stop: Optional[float] = None
     ) -> Tuple[float, float]:
-        """Specified (minimum, maximum) source power in dBm.
+        """Return the specified (minimum, maximum) source power in dBm.
 
         The maximum is the lowest one specified in the bands crossed by the sweep
         from ``f_start`` to ``f_stop`` (the current sweep limits if not given).
@@ -455,11 +464,17 @@ class ZNB(VNA, SCPIInstrument):
     def survey(
         self, f_win_start, f_win_end, f_win_size, **kwargs
     ) -> Tuple[np.ndarray, np.ndarray]:
-        """Execute multiple scans with higher resolution."""
+        """Execute multiple scans with higher resolution.
+
+        The power is clipped once, to the range allowed over the whole survey.
+        """
         f = []
         z = []
+        f_starts = np.arange(f_win_start, f_win_end, f_win_size)
+        kwargs["f_start"] = f_win_start
+        kwargs["f_stop"] = f_win_start + len(f_starts) * f_win_size
         self.set(**kwargs)
-        for f_start in np.arange(f_win_start, f_win_end, f_win_size):
+        for f_start in f_starts:
             f_temp, z_temp = self.snapshot(f_start=f_start, f_stop=f_start + f_win_size)
             f.append(f_temp[1:])
             z.append(z_temp[1:])
