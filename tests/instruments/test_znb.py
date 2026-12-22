@@ -228,6 +228,117 @@ def test_time_axis_properties():
     ]
 
 
+POWER = "SOURce1:POWer:LEVel:IMMediate:AMPLitude"
+
+
+def sweep_range(f_start, f_stop, **answers):
+    """Fake answers for a sweep from f_start to f_stop."""
+    return {
+        "SENSe1:FREQuency:STARt?": str(f_start),
+        "SENSe1:FREQuency:STOP?": str(f_stop),
+        **answers,
+    }
+
+
+@pytest.mark.parametrize(
+    "idn, f_start, f_stop, request_dbm, expected",
+    [
+        ("Rohde-Schwarz,ZNB20-2Port,1311601062100104,3.12", 1e9, 5e9, -40, -30.0),
+        ("Rohde-Schwarz,ZNB20-2Port,1311601062100104,3.12", 1e9, 5e9, 12, 12.0),
+        ("Rohde-Schwarz,ZNB20-2Port,1311601062100104,3.12", 12e9, 18e9, 12, 10.0),
+        ("Rohde-Schwarz,ZNB20-2Port,1311601062100104,3.12", 5e9, 15e9, 12, 10.0),
+        ("Rohde-Schwarz,ZNB26-4Port,1311601062100105,3.12", 4e9, 8e9, 10, 8.0),
+        ("Rohde-Schwarz,ZNB26-4Port,1311601062100105,3.12", 4e9, 25e9, 5, 0.0),
+        ("Rohde-Schwarz,ZNB26-4Port,1311601062100105,3.12", 4e9, 8e9, -45, -30.0),
+    ],
+)
+def test_power_range_base_models(idn, f_start, f_stop, request_dbm, expected):
+    """Power is clipped to the datasheet range of the base model and sweep band."""
+    inst = make(sweep_range(f_start, f_stop, **{"*IDN?": idn, "*OPT?": "ZNB-K2"}))
+    inst.power = request_dbm
+    assert inst.transport.written[-1] == f"{POWER} {expected}"
+
+
+def test_power_range_extended_option():
+    """With the B22 option the minimum is -60 dBm."""
+    inst = make(
+        sweep_range(
+            4e9,
+            8e9,
+            **{
+                "*IDN?": "Rohde-Schwarz,ZNB20-2Port,1,3.12",
+                "*OPT?": "ZNB20-B22,ZNB-K2",
+            },
+        )
+    )
+    assert inst.extended_power
+    assert inst.power_range() == (-60, 12.0)
+    inst.power = -55
+    assert inst.transport.written[-1] == f"{POWER} -55.0"
+
+
+def test_power_range_explicit_model():
+    """Model and option given to the constructor are not queried."""
+    inst = make(sweep_range(4e9, 8e9), model="znb26", extended_power=False)
+    assert inst.power_range() == (-30, 8.0)
+    assert "*IDN?" not in inst.transport.written
+    assert "*OPT?" not in inst.transport.written
+
+
+def test_power_range_unknown_model_asks_instrument():
+    """Unknown model: the instrument MIN and MAX limits are used, once."""
+    inst = make(
+        {
+            "*IDN?": "Rohde-Schwarz,ZNX99,1,1.0",
+            f"{POWER}? MIN": "-40",
+            f"{POWER}? MAX": "5",
+        }
+    )
+    assert inst.power_range() == (-40.0, 5.0)
+    inst.power = 8
+    assert inst.transport.written[-1] == f"{POWER} 5.0"
+    assert inst.transport.written.count(f"{POWER}? MIN") == 1
+
+
+def test_power_range_fallback():
+    """Without any information the conservative range is used."""
+    inst = make()
+    assert inst.power_range() == (-30.0, 10.0)
+
+
+def make_stateful(f_start, f_stop):
+    """ZNB26 answering with the last sweep limits written to it."""
+
+    def answer(cmd):
+        if cmd.startswith("SENSe1:FREQuency:"):
+            prefix = cmd.replace("?", " ")
+            sent = [c for c in inst.transport.written if c.startswith(prefix)]
+            return sent[-1].split()[1]
+        return reply(cmd)
+
+    inst = ZNB(FakeTransport(default=answer), model="ZNB26", extended_power=False)
+    inst.transport.connect()
+    inst.set(f_start=f_start, f_stop=f_stop)
+    return inst
+
+
+def test_set_applies_power_after_frequencies():
+    """The power is clipped to the range of the new sweep, not of the old one."""
+    inst = make_stateful(100e3, 26.5e9)
+    inst.set(power=8, f_start=4e9, f_stop=8e9)
+    assert inst.transport.written[-1] == f"{POWER} 8.0"
+
+
+@pytest.mark.parametrize("f_end, expected", [(8e9, 8.0), (22e9, 0.0)])
+def test_survey_power(mocker, f_end, expected):
+    """The survey power is set once, for the whole surveyed range."""
+    inst = make_stateful(100e3, 26.5e9)
+    mocker.patch.object(inst, "snapshot", return_value=(np.zeros(3), np.zeros(3)))
+    inst.survey(4e9, f_end, 2e9, power=8)
+    sent = [cmd for cmd in inst.transport.written if cmd.startswith(f"{POWER} ")]
+    assert sent == [f"{POWER} {expected}"]
+
+
 def test_sweep_averaging():
     """With averages the old trace is cleared and one sweep is run per average."""
     inst = make({"SENSe1:AVERage:COUNt?": "3", "INITiate1:CONTinuous?": "0"})
