@@ -265,7 +265,10 @@ def test_power_range_extended_option():
         sweep_range(
             4e9,
             8e9,
-            **{"*IDN?": "Rohde-Schwarz,ZNB20-2Port,1,3.12", "*OPT?": "ZNB20-B22,ZNB-K2"},
+            **{
+                "*IDN?": "Rohde-Schwarz,ZNB20-2Port,1,3.12",
+                "*OPT?": "ZNB20-B22,ZNB-K2",
+            },
         )
     )
     assert inst.extended_power
